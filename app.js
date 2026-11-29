@@ -369,6 +369,39 @@
     };
   }
 
+  // --- Find Last Recorded Session for a Split ---
+  function getLastRecordedSessionForSplit(splitName, beforeDate) {
+    const allDates = Object.keys(workouts).sort().reverse();
+    // 1. Search prior dates that have logged sets for this split
+    for (const d of allDates) {
+      if (d < beforeDate) {
+        const w = workouts[d];
+        if (w && w.split === splitName && w.exercises && w.exercises.some(e => e.sets && e.sets.length > 0)) {
+          return { date: d, exercises: w.exercises };
+        }
+      }
+    }
+    // 2. Search any other date with logged sets for this split
+    for (const d of allDates) {
+      if (d !== beforeDate) {
+        const w = workouts[d];
+        if (w && w.split === splitName && w.exercises && w.exercises.some(e => e.sets && e.sets.length > 0)) {
+          return { date: d, exercises: w.exercises };
+        }
+      }
+    }
+    // 3. Fallback: Any recorded session for this split with exercises
+    for (const d of allDates) {
+      if (d !== beforeDate) {
+        const w = workouts[d];
+        if (w && w.split === splitName && w.exercises && w.exercises.length > 0) {
+          return { date: d, exercises: w.exercises };
+        }
+      }
+    }
+    return null;
+  }
+
   // --- Render Split Tabs ---
   function renderSplitPills() {
     splitPillsContainer.innerHTML = '';
@@ -446,18 +479,53 @@
 
     if (exercisesToRender.length === 0) {
       const templateExercises = splits[currentSplit] || [];
+      const lastRecorded = getLastRecordedSessionForSplit(currentSplit, selectedDate);
+
+      let buttonsHtml = '';
+
+      if (lastRecorded && lastRecorded.exercises && lastRecorded.exercises.length > 0) {
+        const lastDateFormatted = formatDisplayDate(lastRecorded.date);
+        buttonsHtml += `
+          <button id="btn-load-last-recorded" class="btn-load-template primary-load">
+            <span class="btn-load-main-text">⚡ Load Recorded ${escapeHTML(currentSplit)} Workouts</span>
+            <span class="btn-load-sub-text">Loads ${lastRecorded.exercises.length} exercises from ${lastDateFormatted.relative} (${lastRecorded.date})</span>
+          </button>
+        `;
+      }
+
+      if (templateExercises.length > 0) {
+        buttonsHtml += `
+          <button id="btn-load-template" class="btn-load-template ${lastRecorded ? 'secondary-load' : 'primary-load'}">
+            ${lastRecorded ? '📋 Or Load Default ' + escapeHTML(currentSplit) + ' Template (' + templateExercises.length + ' exercises)' : '⚡ Load ' + escapeHTML(currentSplit) + ' Routine (' + templateExercises.length + ' exercises)'}
+          </button>
+        `;
+      }
+
       exercisesListContainer.innerHTML = `
         <div class="empty-workout-card">
           <div class="empty-icon">📋</div>
           <p class="empty-title">No exercises for today</p>
-          <p class="empty-sub">Add custom exercises below, or load your default ${escapeHTML(currentSplit)} routine.</p>
-          ${templateExercises.length > 0 ? `
-            <button id="btn-load-template" class="btn-load-template">
-              ⚡ Load ${escapeHTML(currentSplit)} Routine (${templateExercises.length} exercises)
-            </button>
-          ` : ''}
+          <p class="empty-sub">Load your previously recorded ${escapeHTML(currentSplit)} workouts, or choose the default routine.</p>
+          ${buttonsHtml}
         </div>
       `;
+
+      const btnLoadLastRecorded = document.getElementById('btn-load-last-recorded');
+      if (btnLoadLastRecorded && lastRecorded) {
+        btnLoadLastRecorded.addEventListener('click', () => {
+          triggerHaptic('light');
+          todayWorkout.exercises = lastRecorded.exercises.map(ex => ({
+            name: ex.name,
+            sets: []
+          }));
+          workouts[selectedDate] = todayWorkout;
+          splits[currentSplit] = lastRecorded.exercises.map(ex => ex.name);
+          saveToStorage(STORAGE_SPLITS, splits);
+          saveToStorage(STORAGE_WORKOUTS, workouts);
+          renderWorkoutView();
+          showToast(`Loaded ${lastRecorded.exercises.length} recorded workouts from ${lastRecorded.date}!`);
+        });
+      }
 
       const btnLoadTemplate = document.getElementById('btn-load-template');
       if (btnLoadTemplate) {
@@ -1719,6 +1787,11 @@
     } else {
       workouts[selectedDate].exercises.push({ name, sets: [] });
       saveToStorage(STORAGE_WORKOUTS, workouts);
+      if (!splits[currentSplit]) splits[currentSplit] = [];
+      if (!splits[currentSplit].some(n => n.toLowerCase() === name.toLowerCase())) {
+        splits[currentSplit].push(name);
+        saveToStorage(STORAGE_SPLITS, splits);
+      }
       triggerHaptic('light');
       showToast(`Added "${name}"`);
     }
