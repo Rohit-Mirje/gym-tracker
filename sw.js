@@ -1,4 +1,4 @@
-const CACHE_NAME = 'liftsetgo-v11';
+const CACHE_NAME = 'liftsetgo-v12';
 const ASSETS_TO_CACHE = [
   './index.html',
   './style.css',

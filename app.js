@@ -160,6 +160,17 @@
   const reorderModalTabs = document.querySelectorAll('#reorder-modal-tabs .modal-tab');
   const exercisesCountTitle = document.getElementById('exercises-count-title');
 
+  // Workout Summary & Silent Background Timer Elements (Option C)
+  const btnFinishWorkout = document.getElementById('btn-finish-workout');
+  const modalWorkoutSummary = document.getElementById('modal-workout-summary');
+  const btnCloseSummary = document.getElementById('btn-close-summary');
+  const summarySplitBadge = document.getElementById('summary-split-badge');
+  const summaryTotalTime = document.getElementById('summary-total-time');
+  const summaryTotalVolume = document.getElementById('summary-total-volume');
+  const summaryTotalSets = document.getElementById('summary-total-sets');
+  const summaryTotalPrs = document.getElementById('summary-total-prs');
+  const summaryExercisesList = document.getElementById('summary-exercises-list');
+
   const toastEl = document.getElementById('toast');
 
   // --- Date Helper Functions ---
@@ -541,6 +552,7 @@
           showToast(`Loaded ${currentSplit} routine!`);
         });
       }
+      if (btnFinishWorkout) btnFinishWorkout.classList.add('hidden');
       return;
     }
 
@@ -549,6 +561,21 @@
       const card = createExerciseCardElement(ex, exIndex, bench, exercisesToRender.length);
       exercisesListContainer.appendChild(card);
     });
+
+    // Update Finish Workout Button state (Option C: Silent Background Timer)
+    const totalLoggedSets = exercisesToRender.reduce((sum, e) => sum + (e.sets ? e.sets.length : 0), 0);
+    if (btnFinishWorkout) {
+      if (totalLoggedSets > 0) {
+        btnFinishWorkout.classList.remove('hidden');
+        if (todayWorkout.durationMinutes) {
+          btnFinishWorkout.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> View Workout Summary (${formatWorkoutDuration(todayWorkout.durationMinutes)}) ✓`;
+        } else {
+          btnFinishWorkout.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Finish Workout ✓`;
+        }
+      } else {
+        btnFinishWorkout.classList.add('hidden');
+      }
+    }
   }
 
   // --- Create Single Exercise Card Element ---
@@ -743,6 +770,12 @@
         const newSet = { weight, reps, isPR };
         if (!ex.sets) ex.sets = [];
         ex.sets.push(newSet);
+
+        // Silent background total workout timer start & lastSet tracking (Option C)
+        if (!workouts[selectedDate].startTime) {
+          workouts[selectedDate].startTime = Date.now();
+        }
+        workouts[selectedDate].lastSetTime = Date.now();
 
         workouts[selectedDate].exercises[exIndex] = ex;
         saveToStorage(STORAGE_WORKOUTS, workouts);
@@ -1391,6 +1424,12 @@
 
     recordedDates.forEach(d => {
       const w = workouts[d];
+      // Auto-compute duration from silent background timestamp if available
+      if (!w.durationMinutes && w.startTime && w.lastSetTime) {
+        w.durationMinutes = Math.max(1, Math.round((w.lastSetTime - w.startTime) / 60000));
+        saveToStorage(STORAGE_WORKOUTS, workouts);
+      }
+
       const dFormatted = formatDisplayDate(d);
       const card = document.createElement('div');
       card.className = 'history-card';
@@ -1414,7 +1453,10 @@
           <div>
             <div class="history-date">${dFormatted.full}${bwText}</div>
           </div>
-          <span class="history-split-badge">${escapeHTML(w.split || 'Workout')}</span>
+          <div class="history-top-badges">
+            ${w.durationMinutes ? `<span class="history-duration-badge">⏱️ ${w.durationMinutes}m</span>` : ''}
+            <span class="history-split-badge">${escapeHTML(w.split || 'Workout')}</span>
+          </div>
         </div>
         <div class="history-exercises-summary">
           ${exercisesHtml}
@@ -2185,6 +2227,106 @@
           container.querySelectorAll('.reorder-item').forEach(el => el.classList.remove('drop-target-above', 'drop-target-below'));
         });
       }
+    });
+  }
+
+  // --- Workout Summary & Silent Background Timer Logic (Option C) ---
+  function formatWorkoutDuration(mins) {
+    if (!mins || mins < 1) return '1 min';
+    if (mins < 60) return `${mins} mins`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  function showWorkoutSummaryModal() {
+    const todayWorkout = workouts[selectedDate];
+    if (!todayWorkout || !todayWorkout.exercises) return;
+
+    triggerHaptic('success');
+
+    // Calculate duration from silent background timestamp
+    if (!todayWorkout.startTime) {
+      todayWorkout.startTime = Date.now();
+    }
+    const lastTime = todayWorkout.lastSetTime || Date.now();
+    const elapsedMs = Math.max(60000, lastTime - todayWorkout.startTime);
+    const durationMins = Math.max(1, Math.round(elapsedMs / 60000));
+
+    todayWorkout.durationMinutes = durationMins;
+    todayWorkout.endTime = lastTime;
+    saveToStorage(STORAGE_WORKOUTS, workouts);
+
+    const dFormatted = formatDisplayDate(selectedDate);
+    const splitName = todayWorkout.split || currentSplit;
+
+    if (summarySplitBadge) {
+      summarySplitBadge.textContent = `${splitName} Routine · ${dFormatted.relative}`;
+    }
+    if (summaryTotalTime) {
+      summaryTotalTime.textContent = formatWorkoutDuration(durationMins);
+    }
+
+    let totalVolume = 0;
+    let totalSets = 0;
+    let totalPrs = 0;
+
+    todayWorkout.exercises.forEach(ex => {
+      if (ex.sets) {
+        totalSets += ex.sets.length;
+        ex.sets.forEach(s => {
+          totalVolume += (s.weight || 0) * (s.reps || 0);
+          if (s.isPR) totalPrs++;
+        });
+      }
+    });
+
+    if (summaryTotalVolume) {
+      summaryTotalVolume.textContent = `${Math.round(totalVolume).toLocaleString()} kg`;
+    }
+    if (summaryTotalSets) {
+      summaryTotalSets.textContent = `${totalSets}`;
+    }
+    if (summaryTotalPrs) {
+      summaryTotalPrs.textContent = `${totalPrs}`;
+    }
+
+    if (summaryExercisesList) {
+      summaryExercisesList.innerHTML = '';
+      const loggedExercises = todayWorkout.exercises.filter(e => e.sets && e.sets.length > 0);
+      if (loggedExercises.length === 0) {
+        summaryExercisesList.innerHTML = `<p style="color:var(--text-dim); text-align:center; padding:8px;">No sets recorded today.</p>`;
+      } else {
+        loggedExercises.forEach(e => {
+          const row = document.createElement('div');
+          row.className = 'summary-ex-row';
+          const maxSet = e.sets.reduce((prev, curr) => (curr.weight > prev.weight ? curr : prev), e.sets[0]);
+          row.innerHTML = `
+            <span class="summary-ex-name">${escapeHTML(e.name)}</span>
+            <span class="summary-ex-sets">${maxSet.weight}kg × ${maxSet.reps} (${e.sets.length} sets)</span>
+          `;
+          summaryExercisesList.appendChild(row);
+        });
+      }
+    }
+
+    if (modalWorkoutSummary) {
+      modalWorkoutSummary.classList.remove('hidden');
+    }
+  }
+
+  if (btnFinishWorkout) {
+    btnFinishWorkout.addEventListener('click', () => {
+      showWorkoutSummaryModal();
+    });
+  }
+
+  if (btnCloseSummary) {
+    btnCloseSummary.addEventListener('click', () => {
+      triggerHaptic('light');
+      if (modalWorkoutSummary) modalWorkoutSummary.classList.add('hidden');
+      renderWorkoutView();
+      showToast("Workout saved! Great work today! 💪");
     });
   }
 

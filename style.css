@@ -964,6 +964,42 @@ body {
   color: #fff;
 }
 
+.workout-bottom-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn-finish-workout {
+  width: 100%;
+  padding: 15px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--primary);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.2) 100%);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(16, 185, 129, 0.25);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-finish-workout:active {
+  transform: scale(0.97);
+  background: var(--primary);
+  color: #000;
+}
+
+.btn-finish-workout.hidden {
+  display: none !important;
+}
+
 /* ==========================================================================
    Floating Rest Timer Dock
    ========================================================================== */
@@ -1867,4 +1903,145 @@ body {
   height: 16px;
   accent-color: var(--primary);
   cursor: pointer;
+}
+
+/* ==========================================================================
+   Workout Complete Summary Modal & History Badges
+   ========================================================================== */
+
+.history-top-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-duration-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--primary);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+}
+
+.summary-card-modal {
+  padding: 24px 20px calc(24px + var(--safe-bottom));
+}
+
+.summary-celebrate-header {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 12px;
+}
+
+.summary-trophy-icon {
+  font-size: 2.8rem;
+  filter: drop-shadow(0 4px 12px rgba(245, 158, 11, 0.35));
+  animation: bounce 0.6s ease;
+}
+
+.summary-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.4px;
+}
+
+.summary-split-sub {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.summary-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 6px 0;
+}
+
+.summary-stat-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+}
+
+.summary-stat-box.highlight {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.06) 100%);
+}
+
+.summary-stat-label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.summary-stat-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #fff;
+  font-family: var(--font-mono);
+}
+
+.summary-stat-box.highlight .summary-stat-value {
+  color: var(--primary);
+}
+
+.summary-stat-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.summary-exercises-list {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary-ex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.summary-ex-row:last-child {
+  border-bottom: none;
+}
+
+.summary-ex-name {
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 65%;
+}
+
+.summary-ex-sets {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
 }
