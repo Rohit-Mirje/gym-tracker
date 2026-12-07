@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="Lift Set Go">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -278,9 +278,24 @@
       <!-- Quick Canvas Chart -->
       <div class="chart-card">
         <div class="chart-header">
-          <span class="chart-title">Last 30 Days Weight Trend</span>
+          <span class="chart-title">Weight Trend</span>
+          <span class="chart-range-badge" id="chart-range-badge">--</span>
         </div>
-        <canvas id="weightCanvas" width="360" height="180"></canvas>
+        <canvas id="weightCanvas" width="360" height="200"></canvas>
+        <div class="chart-legend" aria-label="Weight graph legend">
+          <div class="legend-item">
+            <span class="legend-swatch legend-line-solid"></span>
+            <span>Daily Weight (kg)</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch legend-line-dashed"></span>
+            <span>7-Day Avg</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-swatch legend-dot-active"></span>
+            <span>Tap point for details</span>
+          </div>
+        </div>
       </div>
 
       <!-- Weight History Table -->
@@ -513,6 +528,6 @@ Tricep Pushdown: 25kg 15 reps"></textarea>
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

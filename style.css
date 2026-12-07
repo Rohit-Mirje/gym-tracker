@@ -1432,6 +1432,13 @@ body {
   padding: 14px;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
@@ -1441,11 +1448,63 @@ body {
   color: var(--text-muted);
 }
 
+.chart-range-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+}
+
 #weightCanvas {
   width: 100%;
-  height: 180px;
+  height: 200px;
   border-radius: var(--radius-sm);
   background: var(--bg-input);
+  touch-action: pan-y;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.legend-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-line-solid {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.45);
+}
+
+.legend-line-dashed {
+  width: 16px;
+  height: 0;
+  border-top: 2.5px dashed var(--accent-cyan);
+}
+
+.legend-dot-active {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
 }
 
 .bw-log-card {

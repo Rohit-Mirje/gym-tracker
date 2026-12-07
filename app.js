@@ -1473,6 +1473,15 @@
   }
 
   // --- Tab 3: Render Body Weight Trend & Canvas Chart ---
+  let weightChartPoints = [];
+  let selectedWeightChartIdx = null;
+  let weightChartEventsBound = false;
+
+  function formatShortChartDate(dateKey) {
+    const d = parseDateKey(dateKey);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
   function renderBodyWeightTab() {
     const bwCurrentDisplay = document.getElementById('bw-current-display');
     const bw7dAvgDisplay = document.getElementById('bw-7d-avg-display');
@@ -1485,6 +1494,8 @@
       bw7dAvgDisplay.textContent = '-- kg';
       bwChangeDisplay.textContent = '-- kg';
       logsList.innerHTML = `<p style="color:var(--text-dim); text-align:center; padding:16px;">No weight entries yet.</p>`;
+      selectedWeightChartIdx = null;
+      drawWeightChart();
       return;
     }
 
@@ -1514,104 +1525,317 @@
       `;
     }).join('');
 
-    // Draw Chart
+    // Reset selection to latest point when re-rendering tab
+    selectedWeightChartIdx = null;
     drawWeightChart();
+  }
+
+  function drawSmoothCurve(ctx, pts) {
+    pts.forEach((pt, i) => {
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else {
+        const prev = pts[i - 1];
+        const cx = (prev.x + pt.x) / 2;
+        ctx.bezierCurveTo(cx, prev.y, cx, pt.y, pt.x, pt.y);
+      }
+    });
+  }
+
+  function drawChartBadge(ctx, canvasWidth, pt) {
+    const label = `${pt.val} kg · ${formatShortChartDate(pt.date)}`;
+    ctx.font = '600 10.5px "JetBrains Mono", monospace';
+    const textW = ctx.measureText(label).width;
+    const boxW = textW + 14;
+    const boxH = 22;
+    let boxX = pt.x - boxW / 2;
+    boxX = Math.max(8, Math.min(canvasWidth - boxW - 8, boxX));
+    let boxY = pt.y - boxH - 10;
+    if (boxY < 6) boxY = pt.y + 10;
+
+    ctx.fillStyle = 'rgba(19, 23, 34, 0.94)';
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, boxX + boxW / 2, boxY + boxH / 2 + 0.5);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function bindWeightChartEvents(canvas) {
+    if (weightChartEventsBound) return;
+    weightChartEventsBound = true;
+
+    const handlePointer = (clientX) => {
+      if (!weightChartPoints.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      let nearestIdx = 0;
+      let minDist = Infinity;
+      weightChartPoints.forEach((pt, idx) => {
+        const dist = Math.abs(pt.x - relX);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestIdx = idx;
+        }
+      });
+      if (selectedWeightChartIdx !== nearestIdx) {
+        selectedWeightChartIdx = nearestIdx;
+        drawWeightChart();
+      }
+    };
+
+    canvas.addEventListener('pointerdown', (e) => handlePointer(e.clientX));
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' || e.buttons > 0) {
+        handlePointer(e.clientX);
+      }
+    });
   }
 
   function drawWeightChart() {
     const canvas = document.getElementById('weightCanvas');
+    const rangeBadge = document.getElementById('chart-range-badge');
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
+    bindWeightChartEvents(canvas);
 
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    if (!width || !height) return;
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
-
     ctx.clearRect(0, 0, width, height);
 
-    // Get sorted chronological weights
-    const sortedDates = Object.keys(bodyWeights).sort();
-    if (sortedDates.length < 2) {
+    const sortedDates = Object.keys(bodyWeights)
+      .filter(d => typeof bodyWeights[d] === 'number' && !isNaN(bodyWeights[d]))
+      .sort()
+      .slice(-30);
+    weightChartPoints = [];
+
+    const paddingLeft = 44;
+    const paddingRight = 16;
+    const paddingTop = 28;
+    const paddingBottom = 26;
+    const chartW = width - paddingLeft - paddingRight;
+    const chartH = height - paddingTop - paddingBottom;
+
+    // Empty state (< 1 entry)
+    if (sortedDates.length === 0) {
+      if (rangeBadge) rangeBadge.textContent = 'No logs yet';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = paddingTop + (chartH / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(paddingLeft, y);
+        ctx.lineTo(width - paddingRight, y);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#64748b';
       ctx.font = '12px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Log weight for 2+ days to see trend line', width / 2, height / 2);
+      ctx.fillText('Log your body weight to plot your trend', width / 2, height / 2 + 4);
       return;
     }
 
     const values = sortedDates.map(d => bodyWeights[d]);
-    const minVal = Math.min(...values) - 0.5;
-    const maxVal = Math.max(...values) + 0.5;
-    const range = (maxVal - minVal) || 1;
+    const minRaw = Math.min(...values);
+    const maxRaw = Math.max(...values);
 
-    const paddingX = 24;
-    const paddingY = 24;
-    const chartW = width - (paddingX * 2);
-    const chartH = height - (paddingY * 2);
+    // Single entry state
+    if (sortedDates.length === 1) {
+      const val = values[0];
+      const dateStr = sortedDates[0];
+      if (rangeBadge) rangeBadge.textContent = `${val.toFixed(1)} kg`;
 
-    // Draw horizontal grid lines
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 3; i++) {
-      const y = paddingY + (chartH / 3) * i;
+      const yLabels = [val + 1, val, val - 1];
+      ctx.lineWidth = 1;
+      yLabels.forEach((lbl, i) => {
+        const y = paddingTop + (chartH / 2) * i;
+        ctx.strokeStyle = i === 1 ? 'rgba(16, 185, 129, 0.25)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.beginPath();
+        ctx.moveTo(paddingLeft, y);
+        ctx.lineTo(width - paddingRight, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${lbl.toFixed(1)}`, paddingLeft - 8, y + 3);
+      });
+
+      const pt = { x: paddingLeft + chartW / 2, y: paddingTop + chartH / 2, val, date: dateStr };
+      weightChartPoints = [pt];
+
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
       ctx.beginPath();
-      ctx.moveTo(paddingX, y);
-      ctx.lineTo(width - paddingX, y);
+      ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#10b981';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(formatShortChartDate(dateStr), pt.x, height - 8);
+
+      drawChartBadge(ctx, width, pt);
+      return;
     }
 
-    // Points calculation
-    const points = values.map((val, idx) => {
-      const x = paddingX + (idx / (values.length - 1)) * chartW;
-      const y = paddingY + chartH - ((val - minVal) / range) * chartH;
-      return { x, y, val };
-    });
+    if (rangeBadge) {
+      rangeBadge.textContent = `Min ${minRaw.toFixed(1)} · Max ${maxRaw.toFixed(1)} kg`;
+    }
 
-    // Draw smooth gradient fill under line
-    const grad = ctx.createLinearGradient(0, paddingY, 0, height);
+    const pad = Math.max(0.4, (maxRaw - minRaw) * 0.2);
+    const minVal = minRaw - pad;
+    const maxVal = maxRaw + pad;
+    const range = (maxVal - minVal) || 1;
+
+    // Horizontal grid lines + Y-axis labels (kg)
+    const gridSteps = 3;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= gridSteps; i++) {
+      const ratio = i / gridSteps;
+      const y = paddingTop + chartH * ratio;
+      const axisVal = maxVal - range * ratio;
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(paddingLeft, y);
+      ctx.lineTo(width - paddingRight, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(axisVal.toFixed(1), paddingLeft - 8, y + 3);
+    }
+
+    // Y-axis unit tag
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('kg', paddingLeft - 8, 13);
+
+    // Daily Weight points + 7-entry rolling average points
+    const points = sortedDates.map((dateKey, idx) => {
+      const val = bodyWeights[dateKey];
+      const x = paddingLeft + (idx / (sortedDates.length - 1)) * chartW;
+      const y = paddingTop + chartH - ((val - minVal) / range) * chartH;
+
+      const windowStart = Math.max(0, idx - 6);
+      const slice = values.slice(windowStart, idx + 1);
+      const avgVal = slice.reduce((a, b) => a + b, 0) / slice.length;
+      const avgY = paddingTop + chartH - ((avgVal - minVal) / range) * chartH;
+
+      return { x, y, val, date: dateKey, avgY };
+    });
+    weightChartPoints = points;
+
+    // Gradient fill under Daily Weight curve
+    const grad = ctx.createLinearGradient(0, paddingTop, 0, height - paddingBottom);
     grad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
     grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
 
     ctx.beginPath();
-    ctx.moveTo(points[0].x, height - paddingY);
-    points.forEach((pt, i) => {
-      if (i === 0) ctx.lineTo(pt.x, pt.y);
-      else {
-        const prev = points[i - 1];
-        const cx = (prev.x + pt.x) / 2;
-        ctx.bezierCurveTo(cx, prev.y, cx, pt.y, pt.x, pt.y);
-      }
-    });
-    ctx.lineTo(points[points.length - 1].x, height - paddingY);
+    ctx.moveTo(points[0].x, paddingTop + chartH);
+    drawSmoothCurve(ctx, points);
+    ctx.lineTo(points[points.length - 1].x, paddingTop + chartH);
     ctx.closePath();
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Draw line
+    // 7-Day Average dashed cyan line
+    const avgPoints = points.map(p => ({ x: p.x, y: p.avgY }));
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = '#06b6d4';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 4]);
+    drawSmoothCurve(ctx, avgPoints);
+    ctx.stroke();
+    ctx.restore();
+
+    // Daily Weight solid emerald line
     ctx.beginPath();
     ctx.strokeStyle = '#10b981';
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
-    points.forEach((pt, i) => {
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else {
-        const prev = points[i - 1];
-        const cx = (prev.x + pt.x) / 2;
-        ctx.bezierCurveTo(cx, prev.y, cx, pt.y, pt.x, pt.y);
-      }
-    });
+    drawSmoothCurve(ctx, points);
     ctx.stroke();
 
-    // Draw point circles
-    points.forEach(pt => {
+    // Data point circles
+    const activeIdx = (selectedWeightChartIdx !== null && selectedWeightChartIdx < points.length)
+      ? selectedWeightChartIdx
+      : points.length - 1;
+
+    points.forEach((pt, idx) => {
+      if (idx === activeIdx) return;
       ctx.fillStyle = '#10b981';
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    // Active / selected point vertical guide + halo + tooltip
+    const activePt = points[activeIdx];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(activePt.x, paddingTop);
+    ctx.lineTo(activePt.x, paddingTop + chartH);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+    ctx.beginPath();
+    ctx.arc(activePt.x, activePt.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#10b981';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(activePt.x, activePt.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    drawChartBadge(ctx, width, activePt);
+
+    // X-axis date labels (start, optional middle, end)
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px "JetBrains Mono", monospace';
+    const labelY = height - 8;
+
+    ctx.textAlign = 'left';
+    ctx.fillText(formatShortChartDate(sortedDates[0]), paddingLeft, labelY);
+
+    if (sortedDates.length >= 4) {
+      const midIdx = Math.floor((sortedDates.length - 1) / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText(formatShortChartDate(sortedDates[midIdx]), points[midIdx].x, labelY);
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillText(formatShortChartDate(sortedDates[sortedDates.length - 1]), width - paddingRight, labelY);
   }
 
   // --- MODAL 1: Smart Notepad Parser & Exporter ---
