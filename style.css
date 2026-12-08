@@ -738,6 +738,146 @@ body {
   padding: 4px;
 }
 
+/* Persistent Per-Exercise Note */
+.exercise-note-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.exercise-note-display.hidden,
+.exercise-note-editor.hidden {
+  display: none;
+}
+
+.exercise-note-display {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  touch-action: manipulation;
+}
+
+.exercise-note-display:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.exercise-note-display.has-note {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #fde68a;
+}
+
+.note-icon {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+.note-preview-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-edit-pill {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+}
+
+.exercise-note-display.has-note .note-edit-pill {
+  color: var(--accent-amber);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.exercise-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.exercise-note-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 54px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.exercise-note-input:focus {
+  border-color: var(--accent-amber);
+}
+
+.exercise-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.note-scope-hint {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.note-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-note-clear,
+.btn-note-save {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.btn-note-clear {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.btn-note-save {
+  background: var(--primary);
+  color: #06281e;
+}
+
 /* Fast Input Matrix (Ghost sets) */
 .fast-input-matrix {
   display: flex;

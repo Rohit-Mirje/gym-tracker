@@ -12,6 +12,7 @@
   const STORAGE_WEIGHTS = 'liftsetgo_bodyweights_v1';
   const STORAGE_SPLITS = 'liftsetgo_splits_v1';
   const STORAGE_SETTINGS = 'liftsetgo_settings_v1';
+  const STORAGE_EXERCISE_NOTES = 'liftsetgo_exercise_notes_v1';
 
   // Default Split Routines
   const DEFAULT_SPLITS = {
@@ -91,6 +92,28 @@
   let bodyWeights = loadFromStorage(STORAGE_WEIGHTS, {});
   let splits = loadFromStorage(STORAGE_SPLITS, DEFAULT_SPLITS);
   let settings = loadFromStorage(STORAGE_SETTINGS, { defaultRestSec: 90 });
+  let exerciseNotes = loadFromStorage(STORAGE_EXERCISE_NOTES, {});
+
+  function normalizeExerciseKey(name) {
+    return String(name || '').trim().toLowerCase();
+  }
+
+  function getExerciseNote(name) {
+    const key = normalizeExerciseKey(name);
+    return key && exerciseNotes[key] ? exerciseNotes[key] : '';
+  }
+
+  function setExerciseNote(name, noteText) {
+    const key = normalizeExerciseKey(name);
+    if (!key) return;
+    const cleaned = String(noteText || '').trim();
+    if (cleaned) {
+      exerciseNotes[key] = cleaned;
+    } else {
+      delete exerciseNotes[key];
+    }
+    saveToStorage(STORAGE_EXERCISE_NOTES, exerciseNotes);
+  }
 
   // Floating Rest Timer State
   let restTimerInterval = null;
@@ -603,6 +626,7 @@
 
     const currentSetCount = ex.sets ? ex.sets.length : 0;
     const isComplete = currentSetCount >= MAX_SETS_PER_EXERCISE;
+    const existingNote = getExerciseNote(ex.name);
 
     card.innerHTML = `
       <div class="exercise-header">
@@ -621,6 +645,25 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <button class="btn-card-menu" title="Remove Exercise" data-action="delete-ex">✕</button>
+        </div>
+      </div>
+
+      <!-- Persistent Per-Exercise Note -->
+      <div class="exercise-note-section">
+        <button type="button" class="exercise-note-display ${existingNote ? 'has-note' : 'is-empty'}" data-action="edit-note" aria-label="Edit note for ${escapeHTML(ex.name)}">
+          <span class="note-icon">📝</span>
+          <span class="note-preview-text">${existingNote ? escapeHTML(existingNote) : 'Add exercise note (seat, grip, cue...)'}</span>
+          <span class="note-edit-pill">${existingNote ? 'Edit' : '+ Note'}</span>
+        </button>
+        <div class="exercise-note-editor hidden">
+          <textarea class="exercise-note-input" rows="2" maxlength="300" placeholder="Permanent note for ${escapeHTML(ex.name)} (e.g. Seat 4, pause 1s, narrow grip)..."></textarea>
+          <div class="exercise-note-actions">
+            <span class="note-scope-hint">Saved for this exercise only</span>
+            <div class="note-btn-group">
+              <button type="button" class="btn-note-clear" data-action="clear-note">Clear</button>
+              <button type="button" class="btn-note-save" data-action="save-note">Save</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -683,6 +726,68 @@
     const btnDeleteEx = card.querySelector('[data-action="delete-ex"]');
     const btnMoveUp = card.querySelector('[data-action="move-up"]');
     const btnMoveDown = card.querySelector('[data-action="move-down"]');
+
+    // Persistent Per-Exercise Note wiring
+    const noteDisplay = card.querySelector('[data-action="edit-note"]');
+    const noteEditor = card.querySelector('.exercise-note-editor');
+    const noteInput = card.querySelector('.exercise-note-input');
+    const notePreviewText = card.querySelector('.note-preview-text');
+    const noteEditPill = card.querySelector('.note-edit-pill');
+    const btnClearNote = card.querySelector('[data-action="clear-note"]');
+    const btnSaveNote = card.querySelector('[data-action="save-note"]');
+
+    function syncNoteDisplay(text) {
+      const cleaned = String(text || '').trim();
+      if (cleaned) {
+        noteDisplay.classList.add('has-note');
+        noteDisplay.classList.remove('is-empty');
+        notePreviewText.textContent = cleaned;
+        noteEditPill.textContent = 'Edit';
+      } else {
+        noteDisplay.classList.remove('has-note');
+        noteDisplay.classList.add('is-empty');
+        notePreviewText.textContent = 'Add exercise note (seat, grip, cue...)';
+        noteEditPill.textContent = '+ Note';
+      }
+    }
+
+    if (noteDisplay && noteEditor && noteInput) {
+      noteDisplay.addEventListener('click', () => {
+        triggerHaptic('light');
+        noteInput.value = getExerciseNote(ex.name);
+        noteDisplay.classList.add('hidden');
+        noteEditor.classList.remove('hidden');
+        noteInput.focus();
+      });
+
+      noteInput.addEventListener('input', () => {
+        setExerciseNote(ex.name, noteInput.value);
+      });
+
+      if (btnSaveNote) {
+        btnSaveNote.addEventListener('click', () => {
+          triggerHaptic('light');
+          setExerciseNote(ex.name, noteInput.value);
+          const saved = getExerciseNote(ex.name);
+          syncNoteDisplay(saved);
+          noteEditor.classList.add('hidden');
+          noteDisplay.classList.remove('hidden');
+          showToast(saved ? `Note saved for ${ex.name}` : `Note cleared`);
+        });
+      }
+
+      if (btnClearNote) {
+        btnClearNote.addEventListener('click', () => {
+          triggerHaptic('light');
+          noteInput.value = '';
+          setExerciseNote(ex.name, '');
+          syncNoteDisplay('');
+          noteEditor.classList.add('hidden');
+          noteDisplay.classList.remove('hidden');
+          showToast(`Note cleared for ${ex.name}`);
+        });
+      }
+    }
 
     // Move Exercise Up / Down in Today's workout
     if (btnMoveUp) {
